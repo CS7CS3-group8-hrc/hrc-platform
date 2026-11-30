@@ -3,8 +3,6 @@ export type Hospital = {
   name: string
   totalBeds: number
   availableBeds: number
-  address?: string
-  phoneNumber?: string
   email?: string
   website?: string
   createdAt?: string
