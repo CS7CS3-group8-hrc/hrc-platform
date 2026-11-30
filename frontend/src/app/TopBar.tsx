@@ -1,32 +1,27 @@
 import { useLocation } from 'react-router'
 
-const titles: Record<string, string> = {
-  '/network': 'Network Capacity',
-  '/alerts': 'Bottleneck Alerts',
-  '/dispatch': 'Dispatch Console',
-  '/approvals': 'Pending Approvals',
+const titles: Record<string, { title: string; subtitle: string }> = {
+  '/network': { title: 'Network Capacity', subtitle: 'Beds and ambulances across the region' },
+  '/alerts': { title: 'Bottleneck Alerts', subtitle: 'Most urgent first' },
+  '/dispatch': { title: 'Dispatch Console', subtitle: 'Place patients and send ambulances' },
+  '/approvals': { title: 'Pending Approvals', subtitle: 'Recommendations waiting for a decision' },
 }
 
 function TopBar() {
   const { pathname } = useLocation()
+  const page = titles[pathname] ?? { title: 'Page not found', subtitle: '' }
 
   return (
     <header className="flex items-center justify-between border-b border-border bg-surface px-8 py-5">
       <div>
-        <h1 className="text-xl font-semibold text-heading">
-          {titles[pathname] ?? 'HealthLoop'}
-        </h1>
-        <p className="text-sm text-heading/50">Live hospital overview</p>
+        <h1 className="text-xl font-semibold text-heading">{page.title}</h1>
+        {page.subtitle && <p className="text-sm text-heading/50">{page.subtitle}</p>}
       </div>
 
-      <div className="flex items-center gap-3">
-        <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-medium text-primary">
-          ● Live
-        </span>
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-heading text-sm font-medium text-white">
-          C
-        </div>
-      </div>
+      {/* Change back to "Live" once real data is connected */}
+      <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-700">
+        Mock data
+      </span>
     </header>
   )
 }
