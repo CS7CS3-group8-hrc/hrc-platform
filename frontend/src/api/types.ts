@@ -17,8 +17,6 @@ export type Ambulance = {
   destinationHospitalId: string | null
   hospitalId?: string
   vehicleNumber?: string
-  driverName?: string
-  driverPhoneNumber?: string
   createdAt?: string
   updatedAt?: string
 }
@@ -27,12 +25,7 @@ export type Patient = {
   ref: string
   priority: 'low' | 'medium' | 'high'
   id?: string
-  name?: string
   age?: number
-  gender?: string
-  address?: string
-  phoneNumber?: string
-  email?: string
   createdAt?: string
   updatedAt?: string
 }
