@@ -1,0 +1,61 @@
+# Identity gateway: Keycloak issues the JWTs that the frontend sends and central checks.
+# Run from the repo root (paths below are relative to it):
+#   docker compose --project-directory . -f docker/keycloak/compose.yaml up -d
+# or together with the rest of the stack:
+#   docker compose -f docker-compose.agents.yml -f docker/hospital/compose.yaml \
+#     -f docker/central/compose.yaml -f docker/keycloak/compose.yaml up -d
+#
+# Admin console: https://localhost:8443/admin  (user/password from .env). Dev mode uses a
+# self-signed certificate, so the browser warns once; accept it for localhost.
+# App sign-in and tokens stay on http://localhost:8180.
+# Realm "hrc" is imported from realm-hrc.json on first start. To re-import after editing it:
+#   docker compose ... rm -sf keycloak && docker volume rm <project>_keycloak_data
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    # First start: create a self-signed localhost certificate for the HTTPS admin console (8443).
+    # It and its random password live in the keycloak_data volume, never in git.
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        conf=/opt/keycloak/data/conf; mkdir -p "$$conf"
+        if [ ! -f "$$conf/server.p12" ]; then
+          tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32 > "$$conf/keystore.pass"
+          keytool -genkeypair -alias localhost -keyalg RSA -keysize 2048 -validity 825 \
+            -dname "CN=localhost" -ext "SAN=dns:localhost,ip:127.0.0.1" \
+            -storetype PKCS12 -keystore "$$conf/server.p12" -storepass "$$(cat "$$conf/keystore.pass")"
+        fi
+        export KC_HTTPS_KEY_STORE_FILE="$$conf/server.p12"
+        export KC_HTTPS_KEY_STORE_PASSWORD="$$(cat "$$conf/keystore.pass")"
+        exec /opt/keycloak/bin/kc.sh start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      HRC_TEST_USER_PASSWORD: ${HRC_TEST_USER_PASSWORD:?set HRC_TEST_USER_PASSWORD in .env}
+      # Tokens always carry iss=http://localhost:8180/realms/hrc, whether the browser or a
+      # container asked for them. Containers still reach Keycloak at keycloak:8080.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Admin console on its own address (HTTPS, port 8443)
+      KC_HOSTNAME_ADMIN: https://localhost:8443
+      KC_HTTP_ENABLED: "true"
+      KC_HTTPS_PORT: "8443"
+      KC_HTTP_MANAGEMENT_SCHEME: http     # keep health checks on plain HTTP (port 9000, not published)
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+    ports:
+      - "8180:8080"   # app sign-in, tokens, JWKS (HTTP)
+      - "8443:8443"   # admin console (HTTPS)
+    volumes:
+      - ./docker/keycloak/realm-hrc.json:/opt/keycloak/data/import/realm-hrc.json:ro
+      - keycloak_data:/opt/keycloak/data      # dev H2 database, so users/sessions survive restarts
+    healthcheck:
+      # The image has no curl; use bash's /dev/tcp against the management port (9000)
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      retries: 30
+      start_period: 20s
+
+volumes:
+  keycloak_data:

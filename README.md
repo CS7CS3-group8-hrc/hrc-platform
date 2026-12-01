@@ -72,3 +72,67 @@ cp .env.example .env     # set GRAFANA_ADMIN_PASSWORD
 docker compose -f docker-compose.agents.yml -f docker-compose.observability.yml up -d --build
 ./load.sh
 ```
+
+## Identity gateway (Keycloak + JWT)
+
+Keycloak signs users in and issues **JWT access tokens** (RS256, 5 minute lifetime). The React app
+gets a token with the Authorization Code flow + PKCE and sends it as `Authorization: Bearer <jwt>`.
+`central` (Spring Boot) is an OAuth2 resource server: it checks every `/api/**` call's signature
+against Keycloak's public keys (JWKS), plus `exp`, `iss` and `aud`.
+
+```
+browser ──login──> Keycloak (realm hrc) ──JWT──> React app ──Bearer JWT──> central /api/**
+                        │                                                     │
+                        └──────────── public keys (JWKS) ─────────────────────┘
+```
+
+| What | Where |
+|---|---|
+| Realm, roles, clients, token claims, test users | [docker/keycloak/realm-hrc.json](docker/keycloak/realm-hrc.json) |
+| Keycloak container (port 8180) | [docker/keycloak/compose.yaml](docker/keycloak/compose.yaml) |
+| Frontend sign-in | `frontend/src/auth/keycloak.ts`, `AuthProvider.tsx`; API calls with the token: `frontend/src/api/http.ts` |
+| Backend JWT checks, role mapping | `services/central/.../config/SecurityConfig.java`; who am I: `GET /api/me` |
+
+**JWT claims the app relies on:** `roles` (realm roles, e.g. `incident_commander`), `aud` = `hrc-api`,
+`iss` = `http://localhost:8180/realms/hrc`, `preferred_username`, `name`. Roles become Spring
+`ROLE_*` authorities, so endpoints can use `@PreAuthorize("hasRole('incident_commander')")`.
+
+**Step-by-step login guide (links, test users, MFA set-up, troubleshooting): [docs/login-guide.md](docs/login-guide.md)**
+
+### Run it
+
+```bash
+cp .env.example .env     # set KEYCLOAK_ADMIN_PASSWORD and HRC_TEST_USER_PASSWORD
+docker compose --project-directory . -f docker/keycloak/compose.yaml up -d --wait
+cd frontend && npm install && npm run dev     # http://localhost:5173 -> "Sign in with Keycloak"
+```
+
+Test users (password = `HRC_TEST_USER_PASSWORD`): `commander`, `bedmanager`, `icuconsultant`,
+`dispatcher`, `hospitalmanager`, one per role.
+
+**MFA (required for every user in realm `hrc`).** Sign-in is password + a 6-digit one-time code (TOTP).
+On a user's first sign-in Keycloak shows a QR code: scan it with Google Authenticator, Microsoft
+Authenticator or FreeOTP and type the code. Every later sign-in asks for a fresh code. Configured in
+`realm-hrc.json` (`otpPolicy*`, flows `hrc browser with MFA` and `hrc direct grant with MFA`); the
+frontend needs no changes because Keycloak shows these pages. Lost phone: in the admin console, open
+the user → Credentials → delete the OTP credential, and they set up a new one on next sign-in.
+Repeated wrong codes or passwords lock the account temporarily (brute-force protection).
+
+**Admin console: https://localhost:8443/admin** (user `admin`, password = `KEYCLOAK_ADMIN_PASSWORD`).
+It uses a self-signed certificate made on Keycloak's first start, so the browser warns once; accept it
+for localhost. App sign-in, tokens and JWKS stay on http://localhost:8180, so token `iss` is unchanged.
+Note: Keycloak itself can't block `/admin` on 8180; in a shared deployment, block that path at the proxy.
+
+Get a token from the command line (local dev client only) and call central. MFA applies here too:
+the user must have set up their authenticator by signing in once in the browser, and you pass the
+current code as `totp` (until then Keycloak refuses with `unknown_error`):
+
+```bash
+TOKEN=$(curl -s http://localhost:8180/realms/hrc/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=hrc-dev-cli -d username=commander \
+  --data-urlencode "password=$HRC_TEST_USER_PASSWORD" -d totp=123456 | jq -r .access_token)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/me
+```
+
+The realm is imported only on Keycloak's first start. After editing `realm-hrc.json`, remove the
+`keycloak_data` volume (`docker compose ... down -v`) to re-import it.
