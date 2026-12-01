@@ -72,6 +72,7 @@ services:
   emergency-coordination-agent:
     build: services/emergency-coordination-agent
     ports: ["8103:8080"]
+    <<: *kafka-client
   ambulance-coordination-agent:
     build: services/ambulance-coordination-agent
     ports: ["8104:8080"]
@@ -79,13 +80,16 @@ services:
   rag-service:
     build: services/rag-service
     ports: ["8105:8080"]
+    <<: *kafka-client
   explanation-service:
     build: services/explanation-service
     ports: ["8106:8080"]
+    <<: *kafka-client
     extra_hosts: ["host.docker.internal:host-gateway"]
   forecasting-service:
     build: services/forecasting-service
     ports: ["8107:8080"]
+    <<: *kafka-client
 
 # Shared network so the monitoring stack (and later the hospital node) can reach these services by name.
 networks:
