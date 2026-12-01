@@ -1,0 +1,32 @@
+# Regional layer: central's database (+ central itself).
+#   docker compose -f docker-compose.agents.yml -f docker/hospital/compose.yaml -f docker/central/compose.yaml up -d
+services:
+  central: #springboot at central level
+    build: services/central
+    ports: [ "8080:8080" ]
+    environment:
+      CENTRAL_DB_URL: jdbc:postgresql://central-db:5432/central
+      CENTRAL_DB_USER: ${CENTRAL_DB_USER}
+      CENTRAL_DB_PASSWORD: ${CENTRAL_DB_PASSWORD}
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on:
+      central-db:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+  central-db:
+    image: timescale/timescaledb-ha:pg16          # Postgres 16 + TimescaleDB + pgvector (as in the architecture)
+    environment:
+      POSTGRES_DB: central
+      POSTGRES_USER: ${CENTRAL_DB_USER}
+      POSTGRES_PASSWORD: ${CENTRAL_DB_PASSWORD}
+    ports: ["5440:5432"]
+    volumes:
+      - central_db_data:/home/postgres/pgdata
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d central"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  central_db_data:
