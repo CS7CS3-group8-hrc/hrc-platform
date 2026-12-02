@@ -49,5 +49,9 @@ services:
     environment: *hospital-env
     depends_on: *hospital-deps
 
+  patient-transfer-agent-h001:
+    build: services/hospital/patient-transfer-agent
+    environment: *hospital-env
+    depends_on: *hospital-deps
 volumes:
   node_h001_data:

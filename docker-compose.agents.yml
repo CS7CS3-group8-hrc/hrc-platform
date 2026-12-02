@@ -65,10 +65,6 @@ services:
     build: services/allocation-coordinator
     ports: ["8101:8080"]
     <<: *kafka-client
-  patient-transfer-agent:
-    build: services/patient-transfer-agent
-    ports: ["8102:8080"]
-    <<: *kafka-client
   emergency-coordination-agent:
     build: services/emergency-coordination-agent
     ports: ["8103:8080"]

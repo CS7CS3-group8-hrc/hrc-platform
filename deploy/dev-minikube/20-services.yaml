@@ -55,50 +55,6 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: patient-transfer-agent
-  namespace: hrc
-  labels: {app: patient-transfer-agent}
-spec:
-  replicas: 1
-  selector:
-    matchLabels: {app: patient-transfer-agent}
-  template:
-    metadata:
-      labels:
-        app: patient-transfer-agent
-        monitoring: hrc
-    spec:
-      enableServiceLinks: false
-      containers:
-        - name: patient-transfer-agent
-          image: hrc/patient-transfer-agent:dev
-          imagePullPolicy: Never      # image was built straight into minikube
-          ports:
-            - {name: http, containerPort: 8080}
-            - {name: metrics, containerPort: 9100}
-          env:
-            - {name: KAFKA_BOOTSTRAP, value: "kafka:9092"}
-          readinessProbe:
-            tcpSocket: {port: 8080}
-            initialDelaySeconds: 3
-            periodSeconds: 5
-          resources:
-            requests: {cpu: 20m, memory: 48Mi}
-            limits: {memory: 256Mi}
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: patient-transfer-agent
-  namespace: hrc
-spec:
-  selector: {app: patient-transfer-agent}
-  ports:
-    - {name: http, port: 8080, targetPort: http}
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
   name: ambulance-coordination-agent
   namespace: hrc
   labels: {app: ambulance-coordination-agent}

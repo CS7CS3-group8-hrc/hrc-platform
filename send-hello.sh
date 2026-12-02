@@ -3,7 +3,7 @@
 # 2) Show the messages that went through Kafka.
 COMPOSE="docker compose -f docker-compose.agents.yml"
 
-for port in 8101 8102 8103 8104 8105 8106 8107; do
+for port in 8101 8103 8104 8105 8106 8107; do
   curl -s -X POST -d "hello" "http://localhost:$port"; echo
 done
 
@@ -16,5 +16,5 @@ show() {
 }
 show hrc.hello.requests
 show hrc.hello.replies
-echo; echo "Service logs:  $COMPOSE logs allocation-coordinator ambulance-coordination-agent patient-transfer-agent | grep -E 'CONSUMED|produced'"
+echo; echo "Service logs:  $COMPOSE logs allocation-coordinator ambulance-coordination-agent | grep -E 'CONSUMED|produced'"
 echo "Kafka UI:      http://localhost:8090"

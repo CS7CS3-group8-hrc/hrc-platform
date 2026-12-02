@@ -1,4 +1,4 @@
-"""The message format (same envelope as services/hospital and central)."""
+"""The message format like a DTO i guess."""
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone

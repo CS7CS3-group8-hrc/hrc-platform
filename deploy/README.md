@@ -17,8 +17,8 @@ CI-built images (`ghcr.io/<org>/<service>:<version>`) come in.
 |---|---|
 | Kafka | `kafka` (one broker) + `kafka-init` job (creates `hrc.hello.*` and `hrc.ping.*` topics) + `kafka-exporter` |
 | Databases | `central-db` (regional), `node-db-h001` (hospital H001); both Postgres + TimescaleDB |
-| Python agents / AI services | allocation-coordinator, patient-transfer-agent, emergency-coordination-agent, ambulance-coordination-agent, rag-service, explanation-service, forecasting-service |
-| Hospital H001 agents | hospital-capacity, emergency-department, icu-management, operating-theatre |
+| Python agents / AI services | allocation-coordinator, emergency-coordination-agent, ambulance-coordination-agent, rag-service, explanation-service, forecasting-service |
+| Hospital H001 agents | hospital-capacity, emergency-department, icu-management, operating-theatre, patient-transfer-agent |
 | Regional backend | `central` (Spring Boot) |
 | Frontend | `frontend` (React, served by nginx) |
 
