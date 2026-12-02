@@ -1,0 +1,36 @@
+# TEST-ONLY. The React frontend, served by nginx. It has no /metrics, so it is not scraped
+# (its CPU / memory / restarts are still visible, like every pod).
+# Open it with:  kubectl -n hrc port-forward svc/frontend 3000:80   then http://localhost:3000
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: hrc
+  labels: {app: frontend}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: frontend}
+  template:
+    metadata:
+      labels: {app: frontend}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: frontend
+          image: hrc/frontend:dev
+          imagePullPolicy: Never
+          ports: [{name: http, containerPort: 80}]
+          readinessProbe:
+            httpGet: {path: /, port: 80}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: frontend, namespace: hrc}
+spec:
+  selector: {app: frontend}
+  ports: [{name: http, port: 80, targetPort: http}]

@@ -1,0 +1,94 @@
+# TEST-ONLY. Two Postgres databases (both with TimescaleDB), like docker/central and docker/hospital compose files.
+#   central-db    : the regional database used by the "central" Spring Boot service
+#   node-db-h001  : hospital H001's database, used by the four hospital agents
+# Credentials come from the Secret "hrc-db", which run.sh creates from your .env (never from git).
+apiVersion: v1
+kind: Service
+metadata: {name: central-db, namespace: hrc}
+spec:
+  clusterIP: None
+  selector: {app: central-db}
+  ports: [{name: postgres, port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: central-db, namespace: hrc}
+spec:
+  serviceName: central-db
+  replicas: 1
+  selector: {matchLabels: {app: central-db}}
+  template:
+    metadata: {labels: {app: central-db}}
+    spec:
+      enableServiceLinks: false
+      securityContext: {fsGroup: 1000}     # the ha image runs as the postgres user (uid 1000)
+      containers:
+        - name: postgres
+          image: timescale/timescaledb-ha:pg16
+          ports: [{name: postgres, containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: central}
+            - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: hrc-db, key: CENTRAL_DB_USER}}}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: hrc-db, key: CENTRAL_DB_PASSWORD}}}
+          readinessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d central"]}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts: [{name: data, mountPath: /home/postgres/pgdata}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: node-db-h001, namespace: hrc}
+spec:
+  clusterIP: None
+  selector: {app: node-db-h001}
+  ports: [{name: postgres, port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: node-db-h001, namespace: hrc}
+spec:
+  serviceName: node-db-h001
+  replicas: 1
+  selector: {matchLabels: {app: node-db-h001}}
+  template:
+    metadata: {labels: {app: node-db-h001}}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: timescale/timescaledb:latest-pg16
+          ports: [{name: postgres, containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: node_h001}
+            - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: hrc-db, key: NODE_DB_USER}}}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: hrc-db, key: NODE_DB_PASSWORD}}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          readinessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d node_h001"]}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            # docker/hospital/node-db/init/*.sql, loaded by run.sh into this ConfigMap.
+            # Postgres runs these ONLY the first time the database is created (empty volume).
+            - {name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true}
+      volumes:
+        - name: init
+          configMap: {name: node-db-init}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 1Gi}}

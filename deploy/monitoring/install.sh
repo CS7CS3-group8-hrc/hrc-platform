@@ -23,6 +23,11 @@ helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
   --namespace monitoring ${CHART_VERSION:+--version "$CHART_VERSION"} \
   -f values.yaml -f "values-${ENV_NAME}.yaml" --wait --timeout 10m
 
+# Our scraping rule (label monitoring=hrc + port named "metrics") and our dashboard.
+kubectl apply -f podmonitor-hrc.yaml
+kubectl -n monitoring create configmap hrc-dashboards --from-file=dashboards \
+  --dry-run=client -o yaml | kubectl label --local -f - grafana_dashboard=1 -o yaml | kubectl apply -f -
+
 echo
 helm list -n monitoring     # note the CHART column: pin it with CHART_VERSION=... next time
 cat <<MSG
