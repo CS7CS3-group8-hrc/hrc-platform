@@ -9,6 +9,9 @@ services:
       CENTRAL_DB_USER: ${CENTRAL_DB_USER}
       CENTRAL_DB_PASSWORD: ${CENTRAL_DB_PASSWORD}
       KAFKA_BOOTSTRAP: kafka:9092
+      # Tokens say iss=localhost:8180 (what the browser sees); keys are fetched over the docker network
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/hrc
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/hrc/protocol/openid-connect/certs
     depends_on:
       central-db:
         condition: service_healthy

@@ -1,34 +1,48 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { User } from '../api/types'
 import { AuthContext } from './authContext'
+import { initKeycloak, keycloak, userFromToken } from './keycloak'
 
-// PRACTICE ONLY, not secure: the chosen test user is kept in localStorage so a refresh keeps
-// you signed in. Real sign-in will redirect to Keycloak and the backend will check tokens.
-const STORAGE_KEY = 'hrc.mockUser'
-
-function readStoredUser(): User | null {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    return saved ? (JSON.parse(saved) as User) : null
-  } catch {
-    return null
-  }
-}
-
+// Sign-in is done by Keycloak. The JWT stays in memory only (never localStorage);
+// the backend checks it on every API call.
 function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(readStoredUser)
+  const [ready, setReady] = useState(false)
+  const [user, setUser] = useState<User | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  function login(newUser: User) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser))
-    setUser(newUser)
+  useEffect(() => {
+    function refreshUser() {
+      if (!keycloak.authenticated) {
+        setUser(null)
+        return
+      }
+      const fromToken = userFromToken()
+      setUser(fromToken)
+      setError(fromToken ? null : 'Your account has no HRC role. Ask an administrator to assign one.')
+    }
+
+    keycloak.onAuthRefreshSuccess = refreshUser
+    keycloak.onAuthLogout = () => setUser(null)
+    keycloak.onTokenExpired = () => {
+      keycloak.updateToken(30).catch(() => setUser(null))
+    }
+
+    initKeycloak()
+      .then(refreshUser)
+      .catch(() => setError('Could not reach the sign-in service (Keycloak).'))
+      .finally(() => setReady(true))
+  }, [])
+
+  function login(redirectPath = '/network') {
+    keycloak.login({ redirectUri: `${window.location.origin}${redirectPath}` })
   }
 
   function logout() {
-    localStorage.removeItem(STORAGE_KEY)
     setUser(null)
+    keycloak.logout({ redirectUri: `${window.location.origin}/login` })
   }
 
-  return <AuthContext value={{ user, login, logout }}>{children}</AuthContext>
+  return <AuthContext value={{ ready, user, error, login, logout }}>{children}</AuthContext>
 }
 
 export default AuthProvider

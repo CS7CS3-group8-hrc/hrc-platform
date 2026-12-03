@@ -1,0 +1,217 @@
+{
+  "realm": "hrc",
+  "displayName": "HRC - Hospital Resource Coordination",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+
+  "defaultSignatureAlgorithm": "RS256",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyCodeReusable": false,
+  "otpSupportedApplications": ["totpAppGoogleName", "totpAppMicrosoftAuthenticatorName", "totpAppFreeOTPName"],
+
+  "browserFlow": "hrc browser with MFA",
+  "directGrantFlow": "hrc direct grant with MFA",
+  "authenticationFlows": [
+    {
+      "alias": "hrc browser with MFA",
+      "description": "Password then a one-time code (TOTP), required for every user. First login asks the user to set up an authenticator app.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-cookie", "authenticatorFlow": false, "requirement": "ALTERNATIVE", "priority": 10, "userSetupAllowed": false },
+        { "flowAlias": "hrc browser with MFA - forms", "authenticatorFlow": true, "requirement": "ALTERNATIVE", "priority": 20, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "hrc browser with MFA - forms",
+      "description": "Username/password form, then OTP form. Both required.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-username-password-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
+        { "authenticator": "auth-otp-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "hrc direct grant with MFA",
+      "description": "Token endpoint password grant (hrc-dev-cli only): username, password and a current OTP code are all required, so it can't bypass MFA.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "direct-grant-validate-username", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
+        { "authenticator": "direct-grant-validate-password", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false },
+        { "authenticator": "direct-grant-validate-otp", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 30, "userSetupAllowed": false }
+      ]
+    }
+  ],
+
+  "roles": {
+    "realm": [
+      { "name": "incident_commander", "description": "Regional Incident Commander" },
+      { "name": "bed_manager", "description": "Bed Manager" },
+      { "name": "icu_consultant", "description": "ICU Consultant" },
+      { "name": "ambulance_dispatcher", "description": "Ambulance Dispatcher" },
+      { "name": "hospital_manager", "description": "Hospital Manager" }
+    ]
+  },
+
+  "clients": [
+    {
+      "clientId": "hrc-frontend",
+      "name": "HRC web app",
+      "description": "React frontend. Public client: Authorization Code flow with PKCE, no client secret.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "rootUrl": "http://localhost:5173",
+      "redirectUris": ["http://localhost:5173/*", "http://localhost:3000/*"],
+      "webOrigins": ["http://localhost:5173", "http://localhost:3000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:3000/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles as 'roles' claim",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience hrc-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "hrc-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "hrc-dev-cli",
+      "name": "HRC dev CLI (local testing only)",
+      "description": "Lets developers get a JWT with curl (password grant). Local dev only: never enable in a shared or production realm.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "realm roles as 'roles' claim",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience hrc-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "hrc-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+
+  "users": [
+    {
+      "username": "commander",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Commander",
+      "email": "commander@example.org",
+      "realmRoles": ["incident_commander"],
+      "credentials": [{ "type": "password", "value": "${HRC_TEST_USER_PASSWORD}", "temporary": false }]
+    },
+    {
+      "username": "bedmanager",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Bed Manager",
+      "email": "bedmanager@example.org",
+      "realmRoles": ["bed_manager"],
+      "credentials": [{ "type": "password", "value": "${HRC_TEST_USER_PASSWORD}", "temporary": false }]
+    },
+    {
+      "username": "icuconsultant",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "ICU Consultant",
+      "email": "icuconsultant@example.org",
+      "realmRoles": ["icu_consultant"],
+      "credentials": [{ "type": "password", "value": "${HRC_TEST_USER_PASSWORD}", "temporary": false }]
+    },
+    {
+      "username": "dispatcher",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Dispatcher",
+      "email": "dispatcher@example.org",
+      "realmRoles": ["ambulance_dispatcher"],
+      "credentials": [{ "type": "password", "value": "${HRC_TEST_USER_PASSWORD}", "temporary": false }]
+    },
+    {
+      "username": "hospitalmanager",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Hospital Manager",
+      "email": "hospitalmanager@example.org",
+      "realmRoles": ["hospital_manager"],
+      "credentials": [{ "type": "password", "value": "${HRC_TEST_USER_PASSWORD}", "temporary": false }]
+    }
+  ]
+}
