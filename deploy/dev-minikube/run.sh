@@ -18,7 +18,7 @@ done
 # image name = folder to build from
 IMAGES="
 allocation-coordinator=services/allocation-coordinator
-patient-transfer-agent=services/patient-transfer-agent
+patient-transfer-agent=services/hospital/patient-transfer-agent
 emergency-coordination-agent=services/emergency-coordination-agent
 ambulance-coordination-agent=services/ambulance-coordination-agent
 rag-service=services/rag-service

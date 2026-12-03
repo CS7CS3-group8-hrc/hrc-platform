@@ -153,3 +153,41 @@ spec:
           resources:
             requests: {cpu: 20m, memory: 48Mi}
             limits: {memory: 256Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: patient-transfer-agent-h001
+  namespace: hrc
+  labels: {app: patient-transfer-agent-h001}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: patient-transfer-agent-h001}
+  template:
+    metadata:
+      labels:
+        app: patient-transfer-agent-h001
+        hospital: h001
+        monitoring: hrc
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: agent
+          image: hrc/patient-transfer-agent:dev
+          imagePullPolicy: Never
+          ports:
+            - {name: metrics, containerPort: 9100}
+          env:
+            - {name: HOSPITAL_ID, value: H001}
+            - {name: KAFKA_BOOTSTRAP, value: "kafka:9092"}
+            - {name: NODE_DB_USER, valueFrom: {secretKeyRef: {name: hrc-db, key: NODE_DB_USER}}}
+            - {name: NODE_DB_PASSWORD, valueFrom: {secretKeyRef: {name: hrc-db, key: NODE_DB_PASSWORD}}}
+            - {name: NODE_DB_URL, value: "postgresql://$(NODE_DB_USER):$(NODE_DB_PASSWORD)@node-db-h001:5432/node_h001"}
+          readinessProbe:
+            tcpSocket: {port: 9100}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 20m, memory: 48Mi}
+            limits: {memory: 256Mi}

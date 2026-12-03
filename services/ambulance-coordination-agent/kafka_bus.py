@@ -39,6 +39,7 @@ class Bus:
             "group.id": self.service,           # one consumer group per service
             "auto.offset.reset": "earliest",
             "enable.auto.commit": True,
+            "session.timeout.ms": 10000,        # a restarted container gets its messages back after 10s, not 45s
         })
         consumer.subscribe(topics)
         print(f"[{self.service}] consuming {topics}", flush=True)

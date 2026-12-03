@@ -4,14 +4,14 @@ set -uo pipefail
 run_curl() { kubectl -n hrc run "chk-$RANDOM" --rm -i --restart=Never --image=curlimages/curl --quiet -- "$@"; }
 
 echo "== 1. Python agents: hello over Kafka"
-for svc in ambulance-coordination-agent patient-transfer-agent; do
+for svc in ambulance-coordination-agent; do
   run_curl curl -s -X POST -d hello "http://$svc:8080"; echo
 done
 sleep 3
 kubectl -n hrc logs deploy/allocation-coordinator | grep -E 'CONSUMED|produced' | tail -4
 
 echo; echo "== 2. central -> Kafka -> hospital agent -> hospital database -> back (ping)"
-for agent in icu-management-agent hospital-capacity-agent; do
+for agent in icu-management-agent hospital-capacity-agent patient-transfer-agent; do
   run_curl curl -s -X POST -H 'Content-Type: application/json' \
     -d "{\"target\":\"$agent\",\"hospitalId\":\"H001\",\"text\":\"hello from k8s\"}" http://central:8080/api/ping; echo
 done
