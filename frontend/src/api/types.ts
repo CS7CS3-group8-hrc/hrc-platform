@@ -3,8 +3,6 @@ export type Hospital = {
   name: string
   totalBeds: number
   availableBeds: number
-  email?: string
-  website?: string
   createdAt?: string
   updatedAt?: string
 }
@@ -72,6 +70,37 @@ export type Dispatch = {
   ambulanceId: string
   destinationHospitalId: string
   createdAt: string
+}
+
+// ---------- Ping (central service: /api/ping) ----------
+
+// What POST /api/ping sends. Matches PingRequest.java; all fields required.
+export type PingRequest = {
+  target: string // which agent to ping, e.g. 'emergency-department-agent'
+  hospitalId: string
+  text: string
+}
+
+// What POST /api/ping returns. Matches PingResponse.java.
+// status 'PingSaved' means the agent replied (HTTP 200); anything else comes back as HTTP 504.
+export type PingResponse = {
+  correlationId: string
+  status: string
+  agent: string
+  message: string | null // null when status is 'TIMEOUT'
+}
+
+// One row from GET /api/ping (last 20 pings). Matches PingLog.java.
+export type PingLog = {
+  id: number
+  correlationId: string
+  hospitalId: string
+  target: string
+  requestText: string
+  status: string // 'SENT' until the agent replies
+  replyMessage: string | null
+  createdAt: string
+  repliedAt: string | null
 }
 
 // What the dispatch form sends: a Dispatch without the fields the server creates

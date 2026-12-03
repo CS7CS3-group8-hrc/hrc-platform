@@ -5,6 +5,7 @@ const titles: Record<string, { title: string; subtitle: string }> = {
   '/alerts': { title: 'Bottleneck Alerts', subtitle: 'Most urgent first' },
   '/dispatch': { title: 'Dispatch Console', subtitle: 'Place patients and send ambulances' },
   '/approvals': { title: 'Pending Approvals', subtitle: 'Recommendations waiting for a decision' },
+  '/ping': { title: 'Ping an Agent', subtitle: 'Check that the hospital agents are reachable' },
 }
 
 function TopBar() {

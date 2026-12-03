@@ -7,6 +7,9 @@ import type {
   Hospital,
   NewDispatch,
   Patient,
+  PingLog,
+  PingRequest,
+  PingResponse,
   Recommendation,
 } from './types'
 import {
@@ -128,4 +131,17 @@ export type Me = { id: string; username: string; name: string; roles: string[]; 
 
 export async function getMe(): Promise<Me> {
   return apiFetch<Me>('/api/me')
+}
+
+// ---------- Ping (real backend) ----------
+
+export function getPingLogs(): Promise<PingLog[]> {
+  return apiFetch<PingLog[]>('/api/ping')
+}
+
+export function sendPing(input: PingRequest): Promise<PingResponse> {
+  return apiFetch<PingResponse>('/api/ping', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
 }

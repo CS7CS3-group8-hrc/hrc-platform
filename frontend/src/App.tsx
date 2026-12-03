@@ -8,6 +8,7 @@ import DispatchPage from './features/dispatch/DispatchPage'
 import LoginPage from './features/login/LoginPage'
 import NetworkPage from './features/network/NetworkPage'
 import NotFoundPage from './features/not-found/NotFoundPage'
+import PingPanel from './features/network/PingPanel'
 
 function App() {
   return (
@@ -26,6 +27,7 @@ function App() {
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/dispatch" element={<DispatchPage />} />
             <Route path="/approvals" element={<ApprovalPage />} />
+            <Route path="/ping" element={<PingPanel />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />
