@@ -7,10 +7,7 @@ x-kafka-client: &kafka-client
     kafka-init:
       condition: service_completed_successfully
 
-# The AI services that need the regional database: Revanthraj's central-db (Postgres 16 + pgvector + TimescaleDB,
-# docker/central/compose.yaml). Their tables live in their own "ai" schema, so they never touch central's tables.
-# central-db is in another compose file, so there is no depends_on: the services wait for it themselves (60 s),
-# then fall back to placeholder answers.
+# RAG and forecasting use central-db (tables in schema ai).
 x-ai-service: &ai-service
   environment:
     KAFKA_BOOTSTRAP: kafka:9092

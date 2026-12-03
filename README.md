@@ -19,7 +19,7 @@ The coordinator calls the AI services over HTTP (their FastAPI endpoints).
 | explanation-service | 8106 | Gets the matching policies from `rag-service`, asks vLLM to answer using only those, returns the answer and the policy ids |
 | forecasting-service | 8107 | StatsForecast baseline (from `forecast-trainer`) x scenario multipliers (snow, concert, flu season...); falls back to a fixed base rate. `POST /forecast` with `{"hospital": "mater", "hours": 4, "scenarios": ["snow"]}` |
 | forecast-trainer | - | One-shot job: fits StatsForecast (AutoETS, daily season) on the hourly ED arrivals in TimescaleDB and stores the next 24 hours. The history is **synthetic** for now. Re-run: `docker compose -f docker-compose.agents.yml up forecast-trainer` |
-| central-db (schema `ai`) | 5440 | Revanthraj's regional Postgres 16 (pgvector + TimescaleDB). RAG and forecasting keep their tables in their own `ai` schema |
+| central-db (schema `ai`) | 5440 | Regional Postgres 16 (pgvector + TimescaleDB). RAG and forecasting keep their tables in schema `ai` |
 
 All services run FastAPI on 8080 (API docs at `/docs`) and talk to central over Kafka. The sample policies in
 `services/rag-service/policies/` are made up for the thin slice. RAG and forecasting need `central-db`, so start them together with
