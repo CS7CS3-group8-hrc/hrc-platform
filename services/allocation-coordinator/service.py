@@ -8,7 +8,7 @@ from kafka_bus import REPLIES_TOPIC, REQUESTS_TOPIC
 
 def call(url, message):
     req = urllib.request.Request(url, data=message.encode(), method="POST")
-    with urllib.request.urlopen(req, timeout=10) as resp:
+    with urllib.request.urlopen(req, timeout=4.5) as resp:
         return json.load(resp)
 
 
@@ -23,16 +23,20 @@ class Service:
         return text
 
     def decide(self, observation):
-        policy = call(config.RAG_URL, observation)               # policy look-up (RAG)
-        explanation = call(config.EXPLANATION_URL, observation)  # explanation from the LLM
-        return {"reply": f"hit {config.AGENT}", "rag": policy, "explanation": explanation}
+        # The Explanation service looks up the policies (RAG) and asks the LLM.
+        try:
+            answer = call(config.EXPLANATION_URL, observation)
+            explanation, citations = answer["llm"], answer["citations"]
+        except Exception as exc:
+            explanation, citations = f"explanation not available: {exc}", []
+        return {"reply": f"hit {config.AGENT}", "explanation": explanation, "citations": citations}
 
     def act(self, decision):
         return decision
 
     def answer(self, text):
         result = self.act(self.decide(self.perceive(text)))
-        return f"hit {config.AGENT} | policy {result['rag']['passages'][0]['policy_id']} | {result['explanation']['llm']}"
+        return f"hit {config.AGENT} | {result['explanation']} | cites {', '.join(result['citations']) or 'none'}"
 
     def http(self, path, text):
         return 200, {"agent": config.AGENT, "received": text, **self.act(self.decide(self.perceive(text)))}

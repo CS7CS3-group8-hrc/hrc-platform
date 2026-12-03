@@ -1,9 +1,12 @@
+"""Forecasting: expected ED patients = StatsForecast baseline (written by train.py) x scenario multipliers.
+Without a trained baseline it falls back to a fixed base rate per hospital."""
 import json
+
+import psycopg
 
 import config
 
-# Very simple model: expected ED patients per hour = base rate x scenario multipliers.
-# All numbers are placeholders for the skeleton.
+# Fallback when there is no trained baseline. All numbers are placeholders for the skeleton.
 BASE_PER_HOUR = {"mater": 8, "beaumont": 8, "st-james": 7, "tallaght": 8, "st-vincents": 7, "connolly": 7}
 
 SCENARIOS = {
@@ -18,11 +21,27 @@ SCENARIOS = {
 }
 
 
+def baseline(hospital, hours):
+    """Expected patients over the next `hours` from the last training run, or None if there isn't one."""
+    if not config.AI_DB_URL:
+        return None
+    try:
+        with psycopg.connect(config.AI_DB_URL, connect_timeout=2) as db:
+            total, count = db.execute("SELECT sum(expected), count(*) FROM forecast_baseline "
+                                      "WHERE hospital = %s AND hour_ahead <= %s", (hospital, hours)).fetchone()
+    except psycopg.Error:                     # no database or not trained yet
+        return None
+    return total if count == hours else None  # the baseline covers 24 hours ahead
+
+
 def predict(hospital, hours, scenarios):
-    rate = BASE_PER_HOUR.get(hospital, 7)
+    base = baseline(hospital, hours)
+    model = "statsforecast" if base is not None else "base rate"
+    if base is None:
+        base = BASE_PER_HOUR.get(hospital, 7) * hours
     for s in scenarios:
-        rate *= SCENARIOS.get(s, 1.0)
-    return round(rate * hours, 1)
+        base *= SCENARIOS.get(s, 1.0)
+    return round(base, 1), model
 
 
 class Service:
@@ -37,8 +56,9 @@ class Service:
         hospital = body.get("hospital", "mater")
         hours = body.get("hours", 4)
         scenarios = body.get("scenarios", [])
+        expected, model = predict(hospital, hours, scenarios)
         return {"hospital": hospital, "hours": hours, "scenarios": scenarios,
-                "expected_patients": predict(hospital, hours, scenarios)}
+                "expected_patients": expected, "model": model}
 
     def answer(self, text):
         if text.strip().startswith("{"):

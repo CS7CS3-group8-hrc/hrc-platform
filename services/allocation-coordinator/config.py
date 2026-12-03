@@ -2,7 +2,6 @@
 import os
 
 AGENT = "allocation-coordinator"
-RAG_URL = os.getenv("RAG_URL", "http://rag-service:8080")
 EXPLANATION_URL = os.getenv("EXPLANATION_URL", "http://explanation-service:8080")
 
 PING_REQUESTS_TOPIC = "hrc.ping.requests"
