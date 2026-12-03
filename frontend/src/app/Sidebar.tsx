@@ -7,6 +7,7 @@ const links = [
   { to: '/alerts', label: 'Alerts' },
   { to: '/dispatch', label: 'Dispatch' },
   { to: '/approvals', label: 'Approvals' },
+  { to: '/ping', label: 'Ping' },
 ]
 
 function Sidebar() {

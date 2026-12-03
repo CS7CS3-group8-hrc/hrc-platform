@@ -15,6 +15,7 @@ export const pageAccess: Record<string, Role[]> = {
   '/alerts': allRoles,
   '/dispatch': ['ambulance_dispatcher', 'incident_commander'],
   '/approvals': ['incident_commander', 'hospital_manager', 'icu_consultant'],
+  '/ping': ['incident_commander', 'hospital_manager', 'icu_consultant'],
 }
 
 export function canAccess(role: Role, path: string): boolean {
