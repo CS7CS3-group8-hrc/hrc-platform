@@ -2,6 +2,7 @@
 import threading
 
 import config
+import metrics
 from event import Event
 from kafka_bus import Bus
 from repository import PingRepository
@@ -18,6 +19,7 @@ def on_message(topic, data):
 
 
 if __name__ == "__main__":
+    metrics.start()
     bus.subscribe([config.PING_REQUESTS_TOPIC], on_message)
     print(f"{config.AGENT} ({config.HOSPITAL_ID}) waiting for pings", flush=True)
     threading.Event().wait()              # keep running; the Kafka consumer is a background thread

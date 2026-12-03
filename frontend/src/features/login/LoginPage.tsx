@@ -1,35 +1,17 @@
-import { useEffect, useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
-import { getTestUsers } from '../../api'
-import type { User } from '../../api/types'
-import { roleLabels } from '../../auth/access'
+import { Navigate, useLocation } from 'react-router'
 import { useAuth } from '../../auth/authContext'
 import ErrorMessage from '../../components/ErrorMessage'
 import Loading from '../../components/Loading'
 
-// Practice sign-in: pick a test user. No passwords. Real sign-in will redirect to Keycloak.
+// Sign-in goes through Keycloak; this page only sends the user there.
 function LoginPage() {
-  const { user, login } = useAuth()
-  const navigate = useNavigate()
+  const { ready, user, error, login, logout } = useAuth()
   const location = useLocation()
-  const [users, setUsers] = useState<User[] | null>(null)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    getTestUsers()
-      .then(setUsers)
-      .catch(() => setError(true))
-  }, [])
 
   // Where to go after signing in: the page the user tried to open, or Network
   const from = (location.state as { from?: string } | null)?.from ?? '/network'
 
   if (user) return <Navigate to={from} replace />
-
-  function handleSelect(selected: User) {
-    login(selected)
-    navigate(from, { replace: true })
-  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-page p-6">
@@ -39,23 +21,31 @@ function LoginPage() {
 
         <h1 className="mt-6 text-xl font-semibold text-heading">Sign in</h1>
         <p className="mt-1 text-sm text-heading/50">
-          Practice mode: choose a test user. Real sign-in will use Keycloak.
+          You'll be taken to the HRC sign-in page (Keycloak).
         </p>
 
-        <div className="mt-6 space-y-2">
-          {error && <ErrorMessage text="Could not load test users." />}
-          {!error && !users && <Loading />}
-          {users?.map(testUser => (
+        <div className="mt-6 space-y-3">
+          {!ready && <Loading />}
+          {error && <ErrorMessage text={error} />}
+          {ready && (
             <button
-              key={testUser.id}
               type="button"
-              onClick={() => handleSelect(testUser)}
-              className="block w-full rounded-lg border border-border px-4 py-3 text-left transition hover:border-primary hover:bg-primary-soft"
+              onClick={() => login(from)}
+              className="block w-full rounded-lg bg-primary px-4 py-3 text-sm font-medium text-white shadow-sm transition hover:opacity-90"
             >
-              <span className="block text-sm font-medium text-heading">{testUser.name}</span>
-              <span className="block text-xs text-heading/50">{roleLabels[testUser.role]}</span>
+              Sign in with Keycloak
             </button>
-          ))}
+          )}
+          {/* Signed in to Keycloak but no HRC role: let them switch account */}
+          {ready && error && (
+            <button
+              type="button"
+              onClick={logout}
+              className="block w-full rounded-lg border border-border px-4 py-2 text-sm text-heading transition hover:bg-page"
+            >
+              Use a different account
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -1,8 +1,6 @@
 # Python services: each exposes /metrics on port 9100 (see services/*/metrics.py)
 - targets: ["allocation-coordinator:9100"]
   labels: {service: allocation-coordinator, kind: python-service}
-- targets: ["patient-transfer-agent:9100"]
-  labels: {service: patient-transfer-agent, kind: python-service}
 - targets: ["emergency-coordination-agent:9100"]
   labels: {service: emergency-coordination-agent, kind: python-service}
 - targets: ["ambulance-coordination-agent:9100"]

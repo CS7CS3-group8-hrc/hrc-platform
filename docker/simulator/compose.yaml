@@ -1,0 +1,12 @@
+# External Systems Simulator (plays HIS EXT-01, Ambulance Tracking EXT-02, Travel-Time EXT-04).
+#   API docs: http://localhost:8200/docs     Health: http://localhost:8200/health
+# Paths are relative to the repo root: start it through the root compose.yaml
+# SIM_AUTOSTART stays off until the engine milestones are finished (see simulator/README.md).
+services:
+  simulator:
+    build: simulator
+    ports: ["8200:8080"]
+    environment:
+      SIM_SCENARIO: baseline
+      SIM_AUTOSTART: "false"
+      ADT_SINK: log

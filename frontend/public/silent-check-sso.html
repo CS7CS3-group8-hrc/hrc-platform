@@ -1,0 +1,9 @@
+<!doctype html>
+<html>
+  <body>
+    <script>
+      // Used by keycloak-js (check-sso) to pick up an existing Keycloak session without a full redirect
+      parent.postMessage(location.href, location.origin)
+    </script>
+  </body>
+</html>

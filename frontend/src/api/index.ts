@@ -8,7 +8,6 @@ import type {
   NewDispatch,
   Patient,
   Recommendation,
-  User,
 } from './types'
 import {
   mockAlerts,
@@ -16,8 +15,8 @@ import {
   mockHospitals,
   mockPatients,
   mockRecommendations,
-  mockUsers,
 } from './mockData'
+import { apiFetch } from './http'
 
 // Pretends to be a slow network, so you can see loading states
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -122,10 +121,11 @@ export async function decideRecommendation(
   return updated
 }
 
-// ---------- Practice sign-in ----------
+// ---------- Signed-in user (real backend) ----------
 
-// Test accounts for the mock sign-in. Real sign-in will use Keycloak.
-export async function getTestUsers(): Promise<User[]> {
-  await delay(100)
-  return mockUsers
+// Who central thinks you are, read from your Keycloak JWT. Needs central and Keycloak running.
+export type Me = { id: string; username: string; name: string; roles: string[]; tokenExpiresAt: string }
+
+export async function getMe(): Promise<Me> {
+  return apiFetch<Me>('/api/me')
 }

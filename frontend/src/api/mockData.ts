@@ -1,5 +1,5 @@
 // Made-up data for building the UI. Do not put real patient or staff details here.
-import type { Alert, Ambulance, Hospital, Patient, Recommendation, User } from './types'
+import type { Alert, Ambulance, Hospital, Patient, Recommendation } from './types'
 
 export const mockHospitals: Hospital[] = [
   { id: 'h1', name: 'Hospital A', totalBeds: 100, availableBeds: 12 },
@@ -54,13 +54,4 @@ export const mockRecommendations: Recommendation[] = [
     status: 'pending',
     createdAt: '2026-11-29T09:40:00Z',
   },
-]
-
-// Test accounts for the practice sign-in. Fake names only.
-export const mockUsers: User[] = [
-  { id: 'u1', name: 'Test Commander', role: 'incident_commander' },
-  { id: 'u2', name: 'Test Bed Manager', role: 'bed_manager' },
-  { id: 'u3', name: 'Test ICU Consultant', role: 'icu_consultant' },
-  { id: 'u4', name: 'Test Dispatcher', role: 'ambulance_dispatcher' },
-  { id: 'u5', name: 'Test Hospital Manager', role: 'hospital_manager' },
 ]

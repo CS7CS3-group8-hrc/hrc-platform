@@ -2,9 +2,11 @@ import { createContext, useContext } from 'react'
 import type { User } from '../api/types'
 
 export type AuthContextValue = {
+  ready: boolean // false until Keycloak has said whether there is a session
   user: User | null
-  login: (user: User) => void
-  logout: () => void
+  error: string | null
+  login: (redirectPath?: string) => void // goes to the Keycloak login page
+  logout: () => void // ends the Keycloak session too
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
