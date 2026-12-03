@@ -16,13 +16,15 @@ CI-built images (`ghcr.io/<org>/<service>:<version>`) come in.
 | Part | Pods |
 |---|---|
 | Kafka | `kafka` (one broker) + `kafka-init` job (creates `hrc.hello.*` and `hrc.ping.*` topics) + `kafka-exporter` |
+| Kafka UI | `kafka-ui` (browse topics and messages) |
 | Databases | `central-db` (regional), `node-db-h001` (hospital H001); both Postgres + TimescaleDB |
 | Python agents / AI services | allocation-coordinator, emergency-coordination-agent, ambulance-coordination-agent, rag-service, explanation-service, forecasting-service |
 | Hospital H001 agents | hospital-capacity, emergency-department, icu-management, operating-theatre, patient-transfer-agent |
 | Regional backend | `central` (Spring Boot) |
+| Identity gateway | `keycloak` (realm `hrc`, test users, JWT issuer) |
 | Frontend | `frontend` (React, served by nginx) |
 
-Not included: the `simulator` (its own README says it is still templates), Kafka UI.
+Not included: the `simulator` (its own README says it is still templates).
 
 ## THE MONITORING RULE (for every service, including the EKS ones)
 
@@ -51,7 +53,7 @@ This is a bigger system than before (two databases, a JVM, 13 app pods plus moni
 Changing the memory of an existing cluster needs `minikube delete` first.
 
 **1. Passwords.** `cp .env.example .env` and set `NODE_DB_PASSWORD`, `CENTRAL_DB_PASSWORD` (and the two `*_DB_USER`
-names) and `GRAFANA_ADMIN_PASSWORD`. `NODE_DB_PASSWORD` may only use letters, digits and `. _ ~ -`
+names), `KEYCLOAK_ADMIN_PASSWORD`, and `HRC_TEST_USER_PASSWORD`. `NODE_DB_PASSWORD` may only use letters, digits and `. _ ~ -`
 (it is placed inside a connection URL). `.env` is git-ignored.
 
 **2. Deploy the platform**
@@ -70,11 +72,16 @@ deploy/monitoring/install.sh    # also applies the PodMonitor and loads the "HRC
 ```bash
 kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80                      # http://localhost:3000
 kubectl -n monitoring port-forward svc/monitoring-kube-prometheus-prometheus 9090:9090  # http://localhost:9090
-kubectl -n hrc port-forward svc/frontend 3001:80                                       # http://localhost:3001
+kubectl -n hrc port-forward svc/frontend 3000:80                                       # http://localhost:3000
+kubectl -n hrc port-forward svc/keycloak 8180:8080                                    # Keycloak sign-in: http://localhost:8180
+kubectl -n hrc port-forward svc/kafka-ui 8090:8080                                   # http://localhost:8090
 ```
 
 **Checkpoints**
 - Prometheus, Status, Targets: group `podMonitor/monitoring/hrc-services/0` with **13 targets, all UP**.
+- Keep the frontend, Keycloak and Kafka UI port-forwards running while using the app; the frontend redirects to Keycloak at `localhost:8180`.
+- In Kafka UI, select cluster `minikube`, then topic `hrc.ping.requests` or `hrc.ping.replies`. Keep the topic view open, send a ping from the frontend, and refresh/load messages to see the JSON events. The request carries the text and target; the reply carries the agent response.
+- A successful Ping page call is real even though the app-wide header still says “Mock data”: Ping uses Central, Kafka and the database. Other pages still use mock data. Kafka UI shows the events; the Ping page's recent list is read from Central's database.
 - Grafana, Dashboards, **HRC Platform Overview** (service status for all 13, Kafka messages in and out,
   consumer lag, total messages per topic, HTTP traffic). Run `deploy/dev-minikube/check.sh` to generate traffic.
 - Grafana, **Kubernetes / Compute Resources / Namespace (Pods)**, namespace `hrc`: CPU and memory of every pod.
