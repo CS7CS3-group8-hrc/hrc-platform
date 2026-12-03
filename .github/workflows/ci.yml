@@ -1,13 +1,18 @@
 name: ci
 
 on:
-  pull_request:            # every PR: build and check
+  pull_request:            # every PR: scan for secrets and build every image (no push)
   push:
-    branches: [main]       # every merge to main: build, version and push
+    branches: [main]       # every merge to main: build, version and push every image to GHCR
 
 permissions:
   contents: read
   packages: write          # lets the built-in token push to GHCR
+
+# A newer push to the same branch cancels the older, still-running build
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   gitleaks:
@@ -17,27 +22,40 @@ jobs:
       - uses: gitleaks/gitleaks-action@v1.6.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  # Job 1: list every folder under services/ that has a Dockerfile
-  find-services:
+
+  # Job 1: find every folder that has a Dockerfile.
+  #   services/<name>/Dockerfile             e.g. services/central
+  #   services/hospital/<name>/Dockerfile    e.g. services/hospital/icu-management-agent
+  #   frontend/Dockerfile, simulator/Dockerfile
+  # The image name is the folder name, so every folder name must be unique.
+  find-images:
     runs-on: ubuntu-latest
     outputs:
-      services: ${{ steps.list.outputs.services }}
+      images: ${{ steps.list.outputs.images }}
     steps:
       - uses: actions/checkout@v4
       - id: list
         run: |
-          services=$(find services -name Dockerfile -not -path '*/target/*' -printf '%h\n' | sort | jq -R -s -c 'split("\n") | map(select(length > 0))')
-          echo "services=$services" >> "$GITHUB_OUTPUT"
-          echo "Found: $services"
+          images=$(find services frontend simulator -name Dockerfile -not -path '*/node_modules/*' -not -path '*/target/*' -printf '%h\n' \
+            | sort \
+            | jq -R -s -c 'split("\n") | map(select(length > 0)) | map({name: (split("/") | last), path: .})')
+          dupes=$(echo "$images" | jq -r '[.[].name] | group_by(.) | map(select(length > 1) | .[0]) | join(", ")')
+          if [ -n "$dupes" ]; then
+            echo "::error::Two folders share the image name: $dupes. Rename one folder."
+            exit 1
+          fi
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          echo "Found: $images"
 
-  # Job 2: build each service in parallel (one matrix entry per service)
+  # Job 2: build each image in parallel (one matrix entry per folder)
   build:
-    needs: [gitleaks, find-services]
+    needs: [gitleaks, find-images]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: ${{ fromJson(needs.find-services.outputs.services) }}
+        image: ${{ fromJson(needs.find-images.outputs.images) }}
+    name: build (${{ matrix.image.name }})
     steps:
       - uses: actions/checkout@v4
 
@@ -45,8 +63,7 @@ jobs:
         id: meta
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"   # GHCR needs lower case
-          name=$(basename "${{ matrix.service }}")
-          echo "image=ghcr.io/${owner}/${name}" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${owner}/${{ matrix.image.name }}" >> "$GITHUB_OUTPUT"
           echo "version=0.1.${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
@@ -62,11 +79,25 @@ jobs:
       - name: Build (push only on main)
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.service }}
+          context: ${{ matrix.image.path }}
           push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
           build-args: VERSION=${{ steps.meta.outputs.version }}
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.image.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}
 
       - name: Write the version to the run summary
-        run: echo "### ${{ matrix.service }} -> ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "### ${{ matrix.image.name }} -> ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+
+  # One stable check for branch protection: passes only if gitleaks and EVERY build passed.
+  # Require "ci-result" (not the per-service build names, which change whenever a service is added or moved).
+  ci-result:
+    needs: [gitleaks, find-images, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All checks passed?
+        run: |
+          echo "gitleaks=${{ needs.gitleaks.result }} find-images=${{ needs.find-images.result }} build=${{ needs.build.result }}"
+          [ "${{ needs.gitleaks.result }}" = "success" ] && [ "${{ needs.find-images.result }}" = "success" ] && [ "${{ needs.build.result }}" = "success" ]
