@@ -1,0 +1,33 @@
+# The whole thin slice on one machine, with one command (run from the repo root):
+#
+#   cp .env.example .env          # then fill in every empty value
+#   docker compose up -d --build
+#   docker compose ps             # everything "running" or "healthy"; kafka-init "exited (0)"
+#   docker compose down           # stop (add -v to also delete database, Kafka and Keycloak data)
+#
+# What starts, and where to open it:
+#   Frontend (React)        http://localhost:3000      Sign in with Keycloak (+ authenticator app)
+#   Keycloak admin console  https://localhost:8443/admin   (self-signed certificate: accept once)
+#   Central API (Java)      http://localhost:8080      (Swagger: /swagger-ui.html; /api/** needs a token)
+#   Kafka UI                http://localhost:8090
+#   Grafana / Prometheus    http://localhost:3001 / http://localhost:9090
+#   Simulator               http://localhost:8200/docs
+#   Python agents + AI      http://localhost:8101 ... 8107
+#   Databases               localhost:5440 (central), localhost:5441 (hospital H001)
+#
+# Each part keeps its own file and owner; this file only includes them.
+# project_directory "." keeps every path relative to the repo root.
+name: hrc
+
+include:
+  - path: docker-compose.agents.yml            # Kafka, Kafka UI, network agents, AI services
+  - path: docker/hospital/compose.yaml         # Hospital H001: node DB + 5 hospital agents
+    project_directory: .
+  - path: docker/central/compose.yaml          # Central (Spring Boot) + regional DB
+    project_directory: .
+  - path: docker/keycloak/compose.yaml         # Keycloak (Shraddha)
+    project_directory: .
+  - path: docker/simulator/compose.yaml        # External systems simulator
+    project_directory: .
+  - path: docker-compose.observability.yml     # Prometheus, Grafana, Kafka exporter
+  - path: frontend/docker-compose.yml          # React app on nginx

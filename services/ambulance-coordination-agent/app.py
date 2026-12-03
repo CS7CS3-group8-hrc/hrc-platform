@@ -1,52 +1,45 @@
-import json
-import uuid
-from http.server import BaseHTTPRequestHandler, HTTPServer
+"""Entry point (same file in every service): FastAPI on 8080, metrics on 9100, Kafka in a background thread."""
+import uvicorn
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
-from kafka_bus import REPLIES_TOPIC, REQUESTS_TOPIC, Bus
+import config
+import metrics
+from event import Event
+from kafka_bus import Bus
+from ping import PingService
+from service import Service
 
-AGENT = "ambulance-coordination-agent"
-bus = Bus(AGENT)
-
-
-# Agent loop: perceive -> decide -> act. Real rules go in decide() later.
-def perceive(message):
-    return message
-
-
-def decide(observation):
-    # Build the message to hand to the Allocation Coordinator (via Kafka, not HTTP).
-    return {"id": str(uuid.uuid4()), "from": AGENT, "text": observation}
-
-
-def act(decision):
-    bus.publish(REQUESTS_TOPIC, decision, key=decision["id"])
-    return decision
+bus = Bus(config.AGENT)
+service = Service(bus)
+pings = PingService(service)
+app = FastAPI(title=config.AGENT)          # API docs at /docs
 
 
-def on_kafka_message(topic, message):
-    """Runs for every message on the replies topic; only react to replies addressed to us."""
-    if message.get("to") == AGENT:
-        print(f"[{AGENT}] CONSUMED reply: {message}", flush=True)
+def on_message(topic, data):
+    if topic != config.PING_REQUESTS_TOPIC:   # agent-to-agent hello messages
+        return service.on_hello(data)
+    reply = pings.handle(Event.from_dict(data))
+    if reply:
+        bus.publish(config.PING_REPLIES_TOPIC, reply.to_dict(), key=reply.hospitalId)
 
 
-class Handler(BaseHTTPRequestHandler):
-    def do_POST(self):
-        message = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode() or "hello"
-        try:
-            sent = act(decide(perceive(message)))
-            status, body = 202, {"agent": AGENT, "received": message, "status": "published to Kafka",
-                                 "topic": REQUESTS_TOPIC, "correlation_id": sent["id"]}
-        except Exception as exc:
-            status, body = 503, {"agent": AGENT, "received": message, "error": str(exc)}
-        out = json.dumps(body).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.end_headers()
-        self.wfile.write(out)
-
-    do_GET = do_POST
+@app.api_route("/{path:path}", methods=["GET", "POST"])
+async def handle(path: str, request: Request):
+    text = (await request.body()).decode() or "hello"
+    try:
+        status, body = await run_in_threadpool(service.http, "/" + path, text)
+    except ValueError as exc:                # bad input, e.g. the body is not valid JSON
+        status, body = 400, {"agent": config.AGENT, "error": str(exc)}
+    except Exception as exc:                 # a database or another service is down
+        status, body = 503, {"agent": config.AGENT, "error": str(exc)}
+    metrics.HTTP_REQUESTS.labels(config.AGENT, str(status)).inc()
+    return JSONResponse(body, status_code=status)
 
 
-bus.subscribe([REPLIES_TOPIC], on_kafka_message)
-print(f"{AGENT} listening on port 8080", flush=True)
-HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+if __name__ == "__main__":
+    bus.subscribe([config.PING_REQUESTS_TOPIC, *service.HELLO_TOPICS], on_message)
+    metrics.start()
+    print(f"{config.AGENT} listening on port 8080", flush=True)
+    uvicorn.run(app, host="0.0.0.0", port=8080, log_level="warning")

@@ -1,7 +1,61 @@
-# Secrets: never commit real credentials. Copy .env.example to .env and fill it in.
+# ---------------------------------------------------------------
+# Secrets: never commit real credentials.
+# Copy .env.example to .env and fill it in.
+# ---------------------------------------------------------------
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.jks
 
 # Local AI assistant notes
 CLAUDE.md
+
+# ---------------------------------------------------------------
+# Build output (CI builds these inside Docker; never commit them)
+# ---------------------------------------------------------------
+# Java / Maven / Gradle
+target/
+build/
+*.class
+*.jar
+*.war
+.gradle/
+.mvn/wrapper/maven-wrapper.jar
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+
+# ---------------------------------------------------------------
+# Editors and operating systems
+# ---------------------------------------------------------------
+.idea/
+*.iml
+*.iws
+.vscode/
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/

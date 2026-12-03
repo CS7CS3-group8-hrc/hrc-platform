@@ -1,0 +1,57 @@
+# Hospital H001: Node DB + hospital agents.
+# Run together with the root file (paths are relative to the repo root):
+#   docker compose -f docker-compose.agents.yml -f docker/hospital/compose.yml up -d --build
+
+x-hospital-env: &hospital-env
+  HOSPITAL_ID: H001
+  KAFKA_BOOTSTRAP: kafka:9092
+  NODE_DB_URL: postgresql://${NODE_DB_USER}:${NODE_DB_PASSWORD}@node-db-h001:5432/node_h001
+
+x-hospital-deps: &hospital-deps
+  node-db-h001:
+    condition: service_healthy
+  kafka-init:
+    condition: service_completed_successfully
+
+services:
+  node-db-h001:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_DB: node_h001
+      POSTGRES_USER: ${NODE_DB_USER}
+      POSTGRES_PASSWORD: ${NODE_DB_PASSWORD}
+    ports: ["5441:5432"]
+    volumes:
+      - ./docker/hospital/node-db/init:/docker-entrypoint-initdb.d:ro
+      - node_h001_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d node_h001"]
+      interval: 5s
+      retries: 20
+
+  hospital-capacity-agent-h001:
+    build: services/hospital/hospital-capacity-agent
+    environment: *hospital-env
+    depends_on: *hospital-deps
+
+  emergency-department-agent-h001:
+    build: services/hospital/emergency-department-agent
+    environment: *hospital-env
+    depends_on: *hospital-deps
+
+  icu-management-agent-h001:
+    build: services/hospital/icu-management-agent
+    environment: *hospital-env
+    depends_on: *hospital-deps
+
+  operating-theatre-agent-h001:
+    build: services/hospital/operating-theatre-agent
+    environment: *hospital-env
+    depends_on: *hospital-deps
+
+  patient-transfer-agent-h001:
+    build: services/hospital/patient-transfer-agent
+    environment: *hospital-env
+    depends_on: *hospital-deps
+volumes:
+  node_h001_data:
