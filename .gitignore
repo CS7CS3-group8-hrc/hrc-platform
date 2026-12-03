@@ -9,6 +9,7 @@
 *.key
 *.p12
 *.jks
+deploy/eks/rendered/
 
 # Local AI assistant notes
 CLAUDE.md

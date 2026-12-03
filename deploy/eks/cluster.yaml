@@ -1,0 +1,25 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: hrc-eks
+  region: eu-north-1
+  version: "1.37"          # if eksctl rejects it, use a version it lists as supported
+availabilityZones: [eu-north-1a, eu-north-1b, eu-north-1c]
+iam:
+  withOIDC: true
+addons:
+  - name: vpc-cni
+    configurationValues: '{"enableNetworkPolicy":"true"}'
+  - name: coredns
+  - name: kube-proxy
+  - name: aws-ebs-csi-driver
+    wellKnownPolicies: {ebsCSIController: true}
+managedNodeGroups:
+  - name: workers
+    instanceTypes: [m7g.xlarge]
+    spot: true             # set false for the real demo
+    minSize: 3
+    desiredCapacity: 3
+    maxSize: 4
+    privateNetworking: true
+    volumeSize: 40
