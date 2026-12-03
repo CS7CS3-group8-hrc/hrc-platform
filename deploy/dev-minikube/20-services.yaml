@@ -167,8 +167,8 @@ spec:
             initialDelaySeconds: 3
             periodSeconds: 5
           resources:
-            requests: {cpu: 20m, memory: 48Mi}
-            limits: {memory: 256Mi}
+            requests: {cpu: 50m, memory: 512Mi}
+            limits: {memory: 1536Mi}
 ---
 apiVersion: v1
 kind: Service
