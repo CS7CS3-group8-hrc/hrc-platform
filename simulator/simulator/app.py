@@ -3,34 +3,92 @@ the simulation loop in the background (CLAUDE.md 7)."""
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import json
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from simulator.config import Settings
-from simulator.engine import EngineNotLoaded, HisUnavailable, UnknownEntity
+from simulator.engine import Engine, EngineNotLoaded, HisUnavailable, UnknownEntity
 from simulator.routes import control, his, tracking, travel
+from simulator.scenario import load_scenario
+from simulator.sinks import make_sinks
 from simulator.world import InvalidTransition
+
+log = logging.getLogger(__name__)
+
+# Attributes every LogRecord has; anything else was passed via `extra=` and goes in the JSON.
+_STANDARD_RECORD_ATTRS = set(vars(logging.makeLogRecord({}))) | {"message", "asctime"}
+
+
+class JsonFormatter(logging.Formatter):
+    """One JSON object per line (Fluent Bit collects them). `extra=` fields are included."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        entry: dict[str, object] = {
+            "ts": datetime.fromtimestamp(record.created, UTC).isoformat().replace("+00:00", "Z"),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        for key, value in vars(record).items():
+            if key not in _STANDARD_RECORD_ATTRS:
+                entry[key] = value
+        if record.exc_info:
+            entry["exception"] = self.formatException(record.exc_info)
+        return json.dumps(entry, default=str)
+
+
+def configure_logging(level: str) -> None:
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter())
+    root = logging.getLogger()
+    root.handlers[:] = [handler]
+    root.setLevel(level.upper())
+    # uvicorn installs its own plain-text handlers; route its logs through the JSON one too.
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        uv = logging.getLogger(name)
+        uv.handlers[:] = []
+        uv.propagate = True
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Start-up and shutdown.
+    """Start-up and shutdown: sinks, engine, start-up scenario, and the real-time loop.
 
-    TODO (milestone 2):
-      - configure JSON logging at settings.log_level
-      - ambulance_sink, adt_sink = make_sinks(settings); await both .start()
-      - engine = Engine(settings, ambulance_sink, adt_sink); app.state.engine = engine
-      - engine.load_scenario(load_scenario(settings.sim_scenario, settings.scenario_dir))
-      - if settings.sim_autostart: engine.start()
-      - task = asyncio.create_task(engine.run_forever())
-      - yield
-      - task.cancel() (suppress CancelledError); await both sinks' .stop()
     Tests that need an engine can set app.state.engine themselves before making requests.
     """
-    yield
+    settings: Settings = app.state.settings
+    configure_logging(settings.log_level)
+    ambulance_sink, adt_sink = make_sinks(settings)
+    await ambulance_sink.start()
+    await adt_sink.start()
+
+    engine = Engine(settings, ambulance_sink, adt_sink)
+    app.state.engine = engine
+    engine.load_scenario(load_scenario(settings.sim_scenario, settings.scenario_dir))
+    if settings.sim_autostart:
+        engine.start()
+    log.info(
+        "simulator started",
+        extra={"scenario": settings.sim_scenario, "status": str(engine.status)},
+    )
+
+    task = asyncio.create_task(engine.run_forever())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        await ambulance_sink.stop()
+        await adt_sink.stop()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

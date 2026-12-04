@@ -46,3 +46,8 @@ ignore = ["E501"]  # `ruff format` owns line length; long TODO docstrings are fi
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# aiokafka ships no type hints (no py.typed marker).
+module = ["aiokafka", "aiokafka.*"]
+ignore_missing_imports = true

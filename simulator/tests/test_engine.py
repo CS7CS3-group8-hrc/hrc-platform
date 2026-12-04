@@ -8,10 +8,6 @@ from simulator.contracts import SimStatus
 from simulator.engine import Engine
 from simulator.world import InvalidTransition
 
-# The `engine` fixture loads baseline, and reset() schedules background admissions and
-# initial discharges, so these need the HIS handlers in processes.py (milestone 3).
-pytestmark = pytest.mark.skip(reason="TODO: needs processes.py HIS handlers to load a scenario")
-
 
 def test_loads_stopped_at_start_time(engine: Engine) -> None:
     """status STOPPED, sim_time == scenario.start_time, tick_count 0."""

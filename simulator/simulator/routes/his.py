@@ -14,7 +14,6 @@ router = APIRouter(prefix="/his", tags=["HIS (EXT-01)"])
 def get_bed_census(hospital_id: str, engine: EngineDep) -> BedCensus:
     """getBedCensus. 404 unknown hospital, 503 while the HIS feed is down.
 
-    TODO: return engine.get_bed_census(hospital_id)
-    (UnknownEntity → 404 and HisUnavailable → 503 are mapped by handlers in app.py.)
+    UnknownEntity → 404 and HisUnavailable → 503 are mapped by handlers in app.py.
     """
-    raise NotImplementedError
+    return engine.get_bed_census(hospital_id)

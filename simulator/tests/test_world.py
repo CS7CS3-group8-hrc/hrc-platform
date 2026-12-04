@@ -7,13 +7,12 @@ from random import Random
 import pytest
 
 from simulator.config import SCENARIO_DIR
-from simulator.contracts import AmbulanceStatus, BedStatus, Department
+from simulator.contracts import AmbulanceStatus, BedStatus, Department, InjectionType
 from simulator.engine import Engine
 from simulator.scenario import load_scenario
 from simulator.world import Bed, InvalidTransition, World, build_ambulance, build_hospital
 
 START = datetime(2026, 11, 20, 8, 0, tzinfo=UTC)
-needs_engine = pytest.mark.skip(reason="TODO milestone 2: needs engine.py")
 
 
 def build_baseline_world(seed: int = 42) -> World:
@@ -23,23 +22,23 @@ def build_baseline_world(seed: int = 42) -> World:
 
 
 def test_world_built_from_baseline() -> None:
-    """3 hospitals, 4 ambulances all AVAILABLE at base; bed ids like H1-ICU-01."""
+    """3 hospitals, 4 ambulances all AVAILABLE at base; bed ids like H001-ICU-01."""
     world = build_baseline_world()
-    assert list(world.hospitals) == ["H1", "H2", "H3"]
+    assert list(world.hospitals) == ["H001", "H002", "H003"]
     assert len(world.ambulances) == 4
     for amb in world.ambulances.values():
         assert amb.status is AmbulanceStatus.AVAILABLE
         assert (amb.lat, amb.lon) == (amb.base_lat, amb.base_lon)
         assert amb.speed_kmh > 0
-    icu = world.hospital("H1").wards_in(Department.ICU)[0]
-    assert [b.bed_id for b in icu.beds[:2]] == ["H1-ICU-01", "H1-ICU-02"]
-    assert icu.beds[-1].bed_id == "H1-ICU-10"
+    icu = world.hospital("H001").wards_in(Department.ICU)[0]
+    assert [b.bed_id for b in icu.beds[:2]] == ["H001-ICU-01", "H001-ICU-02"]
+    assert icu.beds[-1].bed_id == "H001-ICU-10"
 
 
 def test_initial_occupancy_matches_scenario() -> None:
-    """H1-ICU has round(10 * 0.8) = 8 OCCUPIED beds, each with a SIM-PT- patient ref."""
+    """H001-ICU has round(10 * 0.8) = 8 OCCUPIED beds, each with a SIM-PT- patient ref."""
     world = build_baseline_world()
-    icu = world.hospital("H1").wards_in(Department.ICU)[0]
+    icu = world.hospital("H001").wards_in(Department.ICU)[0]
     occupied = icu.beds_with_status(BedStatus.OCCUPIED)
     assert len(occupied) == 8
     for bed in occupied:
@@ -115,15 +114,15 @@ def test_ambulance_transitions_follow_allowed_graph() -> None:
 
 def test_census_never_includes_patient_ref() -> None:
     world = build_baseline_world()
-    census = world.hospital("H1").to_census(START)
+    census = world.hospital("H001").to_census(START)
     assert "SIM-PT-" not in census.model_dump_json()
-    icu = next(w for w in census.wards if w.ward_id == "H1-ICU")
+    icu = next(w for w in census.wards if w.ward_id == "H001-ICU")
     assert (icu.total_beds, icu.occupied_beds, icu.out_of_service_beds) == (10, 8, 0)
 
 
 def test_check_invariants_reports_violations() -> None:
     world = build_baseline_world()
-    bed = world.hospital("H1").wards[0].beds_with_status(BedStatus.FREE)[0]
+    bed = world.hospital("H001").wards[0].beds_with_status(BedStatus.FREE)[0]
     bed.patient_ref = "SIM-PT-999999"  # FREE bed with a patient: broken on purpose
     world.ambulance("A1").patient_ref = "SIM-PT-888888"  # AVAILABLE with a patient
     violations = world.check_invariants()
@@ -131,7 +130,14 @@ def test_check_invariants_reports_violations() -> None:
     assert any("A1" in v for v in violations)
 
 
-@needs_engine
 def test_invariants_hold_every_tick_long_run(engine: Engine) -> None:
     """Inject a few emergency calls, step 6 sim hours one tick at a time, and assert
     engine.require_world().check_invariants() == [] after every tick."""
+    for lat, lon in [(53.36, -6.25), (53.33, -6.28), (53.31, -6.20)]:
+        engine.inject(
+            InjectionType.EMERGENCY_CALL, {"lat": lat, "lon": lon, "patientCategory": "TRAUMA"}
+        )
+    world = engine.require_world()
+    for _ in range(6 * 3600):
+        engine.step()
+        assert world.check_invariants() == []

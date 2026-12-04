@@ -21,17 +21,11 @@ docker run -p 8080:8080 -e SIM_AUTOSTART=true hrc-simulator
 
 ## Status
 
-Templates only: method bodies raise `NotImplementedError` and carry `TODO` notes. Suggested
-order follows the milestones in CLAUDE.md Section 8:
+Implemented and tested (`pytest`: all tests run, none skipped). Not built yet: `HttpSink`
+(`ADT_SINK=http`), `/metrics`, and the optional ED→ICU transfer (`edToIcuTransferProbability`,
+off by default).
 
-| Milestone | Files |
-|---|---|
-| 1 Skeleton | done: `contracts.py`, `config.py`, `/health`, Dockerfile, pytest |
-| 2 World and clock | `scenario.py` loaders, `world.py` builders, `engine.py` lifecycle/scheduling/step, `sinks.LogSink`, `app.lifespan`, `/sim/*` |
-| 3 HIS | `processes.py` HIS handlers, `Hospital.to_census`, `routes/his.py` |
-| 4 Ambulances | `geo.py`, `Ambulance` transitions, `_move_ambulances`, `emergency_call`, `routes/tracking.py` GETs |
-| 5 Travel | `engine.travel_times/route/get_road_conditions`, `routes/travel.py` |
-| 6 Closing the loop | crew messaging in `engine.py`, arrival handlers in `processes.py` |
-| 7 Sinks | `KafkaSink`, `HttpSink`, `make_sinks` |
-| 8 Injections | `engine._inject_*`, `mass_casualty.yaml` |
-| 9 Metrics | `/metrics` |
+## Demo
+
+One emergency call taken all the way through, publishing to Kafka:
+[demo/README.md](demo/README.md).
