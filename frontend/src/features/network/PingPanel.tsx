@@ -13,12 +13,38 @@ import { formatDateTime } from '../../lib/format'
 // Only hospital H001 runs in the local Docker setup
 const HOSPITAL_ID = 'H001'
 
-const agents = [
-  { id: 'emergency-department-agent', label: 'Emergency department' },
-  { id: 'hospital-capacity-agent', label: 'Hospital capacity' },
-  { id: 'icu-management-agent', label: 'ICU management' },
-  { id: 'operating-theatre-agent', label: 'Operating theatre' },
+// Every service that answers central's pings. The id must match AGENT in the service's config.py.
+// Hospital agents only answer for their own hospital; regional services answer for any hospital.
+const agentGroups = [
+  {
+    label: `Hospital ${HOSPITAL_ID} agents`,
+    agents: [
+      { id: 'emergency-department-agent', label: 'Emergency department' },
+      { id: 'hospital-capacity-agent', label: 'Hospital capacity' },
+      { id: 'icu-management-agent', label: 'ICU management' },
+      { id: 'operating-theatre-agent', label: 'Operating theatre' },
+      { id: 'patient-transfer-agent', label: 'Patient transfer' },
+    ],
+  },
+  {
+    label: 'Regional agents',
+    agents: [
+      { id: 'allocation-coordinator', label: 'Allocation coordinator' },
+      { id: 'ambulance-coordination-agent', label: 'Ambulance coordination' },
+      { id: 'emergency-coordination-agent', label: 'Emergency coordination' },
+    ],
+  },
+  {
+    label: 'AI services',
+    agents: [
+      { id: 'rag-service', label: 'RAG (policy search)' },
+      { id: 'explanation-service', label: 'Explanation (RAG + LLM)' },
+      { id: 'forecasting-service', label: 'Forecasting' },
+    ],
+  },
 ]
+
+const agents = agentGroups.flatMap(g => g.agents)
 
 // Every status central can store or return, from PingService.java and the agents' service.py
 const statusTones: Record<string, BadgeTone> = {
@@ -109,10 +135,14 @@ function PingPanel() {
               disabled={sending}
               className={fieldClass}
             >
-              {agents.map(a => (
-                <option key={a.id} value={a.id}>
-                  {a.label}
-                </option>
+              {agentGroups.map(group => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.agents.map(a => (
+                    <option key={a.id} value={a.id}>
+                      {a.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>

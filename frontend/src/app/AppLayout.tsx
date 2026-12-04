@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router'
+import ChatWidget from '../features/chatbot/ChatWidget'
 import Sidebar from './Sidebar'
 import TopBar from './TopBar'
 
@@ -12,6 +13,7 @@ function AppLayout() {
           <Outlet />
         </main>
       </div>
+      <ChatWidget />
     </div>
   )
 }
