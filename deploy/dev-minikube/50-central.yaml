@@ -28,6 +28,9 @@ spec:
             - {name: CENTRAL_DB_USER, valueFrom: {secretKeyRef: {name: hrc-db, key: CENTRAL_DB_USER}}}
             - {name: CENTRAL_DB_PASSWORD, valueFrom: {secretKeyRef: {name: hrc-db, key: CENTRAL_DB_PASSWORD}}}
             - {name: KAFKA_BOOTSTRAP, value: "kafka:9092"}
+            # Keep the public issuer (localhost:8180) in JWTs while fetching keys over cluster DNS.
+            - {name: KEYCLOAK_ISSUER_URI, value: "http://localhost:8180/realms/hrc"}
+            - {name: KEYCLOAK_JWK_SET_URI, value: "http://keycloak:8080/realms/hrc/protocol/openid-connect/certs"}
             - {name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=60"}
           startupProbe:                  # Spring Boot + database migration takes a while to start
             tcpSocket: {port: 8080}
